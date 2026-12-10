@@ -14,7 +14,7 @@ const [inp, out, engine = "tail", mult = "10"] = process.argv.slice(2);
 if (!inp || !out) { console.log("usage: node tools/patch.mjs in.mp4 out.mp4 [tail|classic|passthrough|fps] [mult]"); process.exit(2); }
 try {
   const src = await TTP.load(await fs.openAsBlob(inp));
-  const r = await TTP.patch(src, { engine, mult: Number(mult), tag: "TT4K60", ghost: process.env.GHOST || "tick", keepMeta: !process.env.CLEAN });
+  const r = await TTP.patch(src, { engine, mult: Number(mult), tag: "Unsqueeze", ghost: process.env.GHOST || "tick", keepMeta: !process.env.CLEAN });
   const vi = await TTP.verify(r.blob, src, engine, Number(mult));
   fs.writeFileSync(out, Buffer.from(await r.blob.arrayBuffer()));
   console.log("OK", engine, "|", r.note, "| frames", vi.frames, "| fps", vi.fps.toFixed(2));

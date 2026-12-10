@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TikTok 4K60 Patch</title>
-<meta name="claude:search" content="Alat drop and go di browser untuk menyiapkan video MP4 atau MOV sebelum diupload ke TikTok agar tetap tajam, tanpa encode ulang. Pengguna cukup menjatuhkan video, file hasil langsung disiapkan dan disimpan; ada panel pengaturan lanjutan untuk memilih mode dan kekuatan. Tampilan bergaya lembar data teknik dengan strip biru kobalt. Mirip optimizer TikTok HD seperti Haze Method atau NoBlur.">
+<title>Unsqueeze</title>
+<meta name="description" content="Unsqueeze: siapkan video MP4 sebelum diupload ke TikTok agar tetap tajam, tanpa encode ulang. Jatuhkan video, hasil langsung disimpan. Semua diproses di browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -42,7 +42,7 @@ button:focus-visible,label:focus-within,input:focus-visible,summary:focus-visibl
 <header class="band top">
   <div class="wrap">
     <div>
-      <h1>TikTok 4K60 Patch</h1>
+      <h1>Unsqueeze</h1>
       <p>Jatuhkan video, ambil hasilnya, upload. Video tetap tajam di TikTok, dan semua diproses di perangkatmu.</p>
     </div>
     <div class="acts">
@@ -81,7 +81,7 @@ button:focus-visible,label:focus-within,input:focus-visible,summary:focus-visibl
     </label>
     <ol class="steps">
       <li><span>Jatuhkan video hasil export (4K 60fps paling bagus).</span></li>
-      <li><span>Simpan file <b>_TikTok.mp4</b> yang muncul.</span></li>
+      <li><span>Simpan file <b>_unsqueezed.mp4</b> yang muncul.</span></li>
       <li><span>Upload lewat TikTok Studio di browser komputer, nyalakan Upload HD.</span></li>
     </ol>
   </div>
@@ -1044,7 +1044,7 @@ const Billing = (() => {
       if (m.feat && !Billing.can(m.feat)) { lastErr = new Error("Mode " + m.name + " khusus Pro"); continue; }
       const mult = engine === "classic" && !Billing.can("strength_strong") && S.mult > 10 ? 10 : S.mult;
       try {
-        const r = await TTP.patch(it.src, { engine, mult, tag: "TT4K60", ghost: S.compat ? "tick" : "avg", keepMeta: engine === "tail" && S.keepMeta, ...Billing.engineParams(engine) });
+        const r = await TTP.patch(it.src, { engine, mult, tag: "Unsqueeze", ghost: S.compat ? "tick" : "avg", keepMeta: engine === "tail" && S.keepMeta, ...Billing.engineParams(engine) });
         await TTP.verify(r.blob, it.src, engine, mult);
         it.blob = r.blob; it.engine = engine; it.meta = engine === "tail" && S.keepMeta; it.note = r.note; it.state = "done"; it.err = null;
         Billing.track("patch", { engine, mb: Math.round(it.info.size / 1048576) });
@@ -1060,7 +1060,7 @@ const Billing = (() => {
     return dl;
   }
   async function save(it) {
-    const name = it.name.replace(/\.[^.]+$/, "") + (it.engine === "tail" && !it.meta ? "_TikTok_clean.mp4" : "_TikTok.mp4");
+    const name = it.name.replace(/\.[^.]+$/, "") + (it.engine === "tail" && !it.meta ? "_unsqueezed_clean.mp4" : "_unsqueezed.mp4");
     const d = await getDl();
     if (d) {
       try { await d.save({ filename: name, data: it.blob }); it.state = "saved"; it.out = name; }
