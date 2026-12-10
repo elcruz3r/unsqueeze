@@ -552,7 +552,14 @@ const TTP = (() => {
     const ftypBytes = ftyp ? await readAt(file, ftyp.off, ftyp.size) : null;
     // keepMeta: carry top-level metadata boxes (no sample offsets inside) right after moov
     const extra = [];
-    if (opt.keepMeta) for (const b of top) if (["uuid", "meta", "udta"].includes(b.t) && b.size < 64 << 20) extra.push(await readAt(file, b.off, b.size));
+    // opt.dropC2pa: skip the C2PA (Content Credentials) manifest box, uuid d8fec3d6-1b0e-483c-9297-5828877ec481
+    const C2PA = "d8fec3d61b0e483c92975828877ec481";
+    let c2paDropped = 0;
+    if (opt.keepMeta) for (const b of top) if (["uuid", "meta", "udta"].includes(b.t) && b.size < 64 << 20) {
+      const bytes = await readAt(file, b.off, b.size);
+      if (opt.dropC2pa && b.t === "uuid" && Array.from(bytes.subarray(b.hdr, b.hdr + 16), (x) => x.toString(16).padStart(2, "0")).join("") === C2PA) { c2paDropped++; continue; }
+      extra.push(bytes);
+    }
     const extraLen = extra.reduce((a, x) => a + x.length, 0);
     const tabs = all.filter((t) => t.stbl && (kid(t.stbl, "stco") || kid(t.stbl, "co64"))).map((t) => ({ t, ...chunkOffsets(t.stbl) }));
     const plan = (wide) => {
@@ -590,7 +597,7 @@ const TTP = (() => {
     }
     const blob = new Blob(parts, { type: "video/mp4" });
     if (blob.size !== L.total) fail("Ukuran hasil tidak konsisten");
-    return { blob, note: opt.keepMeta ? "frame & fps tidak berubah; hanya ekor audio diganti, metadata dipertahankan" : "frame & fps tidak berubah; SEI dibuang, ekor audio diganti" };
+    return { blob, note: opt.keepMeta ? "frame & fps tidak berubah; hanya ekor audio diganti, metadata dipertahankan" + (c2paDropped ? " (tanpa C2PA)" : "") : "frame & fps tidak berubah; SEI dibuang, ekor audio diganti" };
   }
 
   // ---------- engine: fps (timescale patch) ----------

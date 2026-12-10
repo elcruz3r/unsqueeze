@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unsqueeze</title>
+<meta name="description" content="Unsqueeze: siapkan video MP4 sebelum diupload ke TikTok agar tetap tajam, tanpa encode ulang. Jatuhkan video, hasil langsung disimpan. Semua diproses di browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* DIRECTION v3 "Editorial bold": Swiss grid, condensed display type, ink on paper,
+   one vermilion accent, mono for technical readouts, thin rules instead of boxes. */
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#f3f0e8,#0e0e0d);
+  --paper2:light-dark(#ebe6da,#181816);
+  --ink:light-dark(#121110,#f1ede4);
+  --mute:light-dark(#5a564e,#a5a097);
+  --line:light-dark(#cfc8b8,#34322d);
+  --ac:light-dark(#c42a14,#ff6a4d);
+  --on-ac:light-dark(#ffffff,#160805);
+  --co2:var(--ac);
+  --ok:light-dark(#17663a,#6fd394);
+  --bad:light-dark(#a3122b,#ff8f9c);
+  --warn:light-dark(#7d4f00,#f0b54a);
+  --display:"Archivo",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;
+  --gut:clamp(16px,4vw,56px);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--display);font-stretch:100%;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.num{font-family:var(--display);font-weight:700;letter-spacing:-.02em;line-height:1.02}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:var(--gut)}
+button{font:inherit;cursor:pointer;color:inherit}
+a{color:inherit}
+:focus-visible,label:focus-within{outline:3px solid var(--ac);outline-offset:3px}
+::selection{background:var(--ac);color:var(--on-ac)}
+.kick{display:flex;align-items:baseline;gap:12px;margin:0 0 18px;font:500 12px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.kick .n{color:var(--ac)}
+.kick::after{content:"";flex:1;height:1px;background:var(--line);transform:translateY(-3px)}
+.pro{display:inline-block;font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:4px 6px;border:1px solid var(--ac);color:var(--ac);background:none;vertical-align:3px;margin-left:8px;border-radius:2px}
+.pro[data-feat]{cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+/* ---------- masthead ---------- */
+.mast{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--ink)}
+.mast .wrap{display:flex;align-items:center;gap:12px 28px;min-height:68px;flex-wrap:wrap;padding-block:10px}
+.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font:800 22px/1 var(--display);font-stretch:80%;letter-spacing:-.02em;min-height:44px}
+.brand svg{width:30px;height:30px;flex:none}
+.nav{display:flex;gap:4px;margin-right:auto}
+.nav a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;text-decoration:none;font-weight:500;font-size:15px;border-radius:2px;transition:color .15s}
+.nav a span{font:500 11px/1 var(--mono);color:var(--mute)}
+.nav a:hover{color:var(--ac)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.chip,.inst{min-height:44px;padding:0 16px;font-weight:600;font-size:14px;border-radius:2px}
+.chip{background:none;border:1px solid var(--ink);display:inline-flex;align-items:center;gap:8px}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ac)}
+.chip:hover{background:var(--ink);color:var(--bg)}
+.inst{background:var(--ink);color:var(--bg);border:1px solid var(--ink)}
+@media(max-width:760px){.nav{display:none}}
+
+/* ---------- hero ---------- */
+.hero{padding-block:clamp(28px,6vw,88px) clamp(32px,5vw,72px)}
+.hero h1{font-size:clamp(46px,9.6vw,148px);font-weight:800;font-stretch:72%;letter-spacing:-.035em;line-height:.95;margin:0 0 clamp(24px,4vw,56px);max-width:12ch;text-wrap:balance}
+.hero h1 em{font-style:normal;color:var(--ac)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "drop" "steps";gap:28px}
+.intro{grid-area:intro}
+.intro p{margin:0;font-size:clamp(18px,1.6vw,21px);line-height:1.45;max-width:34ch}
+.trust{display:flex;gap:10px;align-items:flex-start;margin-top:20px!important;font:400 13px/1.5 var(--mono)!important;color:var(--mute);max-width:40ch!important}
+.trust svg{flex:none;width:16px;height:16px;margin-top:1px;color:var(--ac)}
+@media(min-width:960px){
+  .hgrid{grid-template-columns:minmax(0,4fr) minmax(0,8fr);grid-template-areas:"intro drop" "steps drop";column-gap:clamp(32px,4vw,64px);row-gap:40px;align-items:start}
+}
+.rise{animation:rise .7s var(--ease) both}
+.rise.d1{animation-delay:.08s}.rise.d2{animation-delay:.16s}.rise.d3{animation-delay:.24s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+
+/* drop zone */
+.drop{grid-area:drop;position:relative;display:grid;place-items:center;align-content:center;text-align:center;gap:16px;min-height:clamp(320px,48vh,480px);padding:40px 20px;cursor:pointer;background:var(--paper2);border:1px solid var(--ink);transition:background .2s var(--ease),color .2s var(--ease)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop .cm{position:absolute;width:18px;height:18px;border:0 solid var(--ac)}
+.drop .cm.a{top:10px;left:10px;border-top-width:2px;border-left-width:2px}
+.drop .cm.b{top:10px;right:10px;border-top-width:2px;border-right-width:2px}
+.drop .cm.c{bottom:10px;left:10px;border-bottom-width:2px;border-left-width:2px}
+.drop .cm.d{bottom:10px;right:10px;border-bottom-width:2px;border-right-width:2px}
+.drop .spec{position:absolute;top:14px;left:0;right:0;font:500 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.drop .ico{width:56px;height:56px;color:var(--ac);transition:transform .3s var(--ease)}
+.drop .big{display:block;font:800 clamp(34px,5vw,68px)/.95 var(--display);font-stretch:75%;letter-spacing:-.03em;max-width:12ch}
+.drop .sub{display:block;color:var(--mute);font-size:15px;max-width:44ch}
+.drop .btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 24px;background:var(--ac);color:var(--on-ac);font-weight:600;border-radius:2px;transition:transform .2s var(--ease)}
+.drop:hover .ico{transform:translateY(4px)}
+.drop:hover .btn{transform:translateY(-1px)}
+.drop.over{background:var(--ac);color:var(--on-ac);border-color:var(--ac)}
+.drop.over .cm{border-color:var(--on-ac)}
+.drop.over .sub,.drop.over .spec{color:var(--on-ac)}
+.drop.over .ico{color:var(--on-ac);transform:translateY(8px) scale(1.06)}
+.drop.over .btn{background:var(--on-ac);color:var(--ac)}
+
+/* steps */
+.steps{grid-area:steps;margin:0;padding:0;list-style:none;counter-reset:s;border-top:2px solid var(--ink)}
+.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:14px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.5}
+.steps li::before{counter-increment:s;content:counter(s,decimal-leading-zero);font:500 13px/1.6 var(--mono);color:var(--ac)}
+.steps b{font-family:var(--mono);font-weight:500;font-size:14px}
+
+/* ---------- section scaffolding ---------- */
+.sec{padding-block:clamp(36px,5vw,72px)}
+.sec h2{font-size:clamp(34px,4.4vw,60px);font-weight:800;font-stretch:75%;letter-spacing:-.03em;margin:0}
+
+/* ---------- results ---------- */
+#results{padding-top:8px}
+.rh{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.link{background:none;border:0;color:var(--ac);font-weight:600;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.link:hover{text-decoration-thickness:2px}
+.res{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.res>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:18px 8px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .15s}
+.res>li:hover{background:var(--paper2)}
+.dot{width:12px;height:12px;background:var(--line)}
+.dot.work{background:var(--ac);animation:blink .9s steps(2,jump-none) infinite}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+@keyframes blink{50%{opacity:.25}}
+.rn{font-weight:600;font-size:17px;overflow-wrap:anywhere}
+.rs{font:400 13px/1.5 var(--mono);color:var(--mute);margin-top:2px;overflow-wrap:anywhere}
+.rs.ok{color:var(--ok)}.rs.bad{color:var(--bad)}
+.rb{display:flex;gap:8px}
+.go{min-height:44px;padding:0 22px;border:0;border-radius:2px;background:var(--ac);color:var(--on-ac);font-weight:600;white-space:nowrap;transition:filter .15s}
+.go:hover{filter:brightness(1.08)}
+.x{min-height:44px;min-width:44px;border:1px solid var(--line);background:none;color:var(--mute);border-radius:2px}
+.x:hover{border-color:var(--ink);color:var(--ink)}
+.tips{grid-column:2/-1;margin:6px 0 0;padding:0;list-style:none;font-size:14px;color:var(--warn)}
+.tips>li{position:relative;padding:3px 0 3px 18px}
+.tips>li::before{content:"!";position:absolute;left:0;top:3px;font:600 12px/1.6 var(--mono)}
+@media(max-width:600px){.res>li{grid-template-columns:auto minmax(0,1fr)}.rb{grid-column:1/-1}.rb .go{flex:1}.tips{grid-column:1/-1}}
+
+/* ---------- advanced ---------- */
+.adv{border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+.adv>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:16px;min-height:72px;padding-block:12px}
+.adv>summary::-webkit-details-marker{display:none}
+.adv>summary .t{font:800 clamp(26px,3vw,40px)/1 var(--display);font-stretch:75%;letter-spacing:-.02em}
+.adv .hint{font:400 13px/1.4 var(--mono);color:var(--mute);margin-left:auto;text-align:right}
+.adv>summary::after{content:"";flex:none;width:44px;height:44px;border:1px solid var(--ink);border-radius:2px;background:linear-gradient(var(--ink),var(--ink)) center/16px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) center/2px 16px no-repeat;transition:transform .25s var(--ease)}
+.adv[open]>summary::after{background:linear-gradient(var(--ink),var(--ink)) center/16px 2px no-repeat;transform:rotate(180deg)}
+.adv>summary:hover::after{border-color:var(--ac)}
+.grid2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,64px);padding:24px 0 40px}
+.panel h3{font:500 12px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.opts{display:grid}
+.opt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:start;text-align:left;padding:14px 12px;border:0;border-bottom:1px solid var(--line);background:none;min-height:44px;transition:background .15s;box-shadow:inset 0 0 0 0 var(--ac)}
+.opt:hover{background:var(--paper2)}
+.opt[aria-pressed=true]{background:var(--paper2);box-shadow:inset 3px 0 0 0 var(--ac)}
+.opt .r{grid-row:1/3;width:18px;height:18px;border-radius:50%;border:2px solid var(--mute);margin-top:3px;transition:border-width .15s}
+.opt[aria-pressed=true] .r{border:6px solid var(--ac)}
+.opt b{font-weight:700;font-size:17px}
+.opt>span:not(.r){color:var(--mute);font-size:14px;line-height:1.5}
+.opt .pro{vertical-align:2px}
+#ghostOpts h3{margin-top:32px}
+#ghostOpts h3 .pro{vertical-align:0}
+.seg{display:flex;border:1px solid var(--ink);border-radius:2px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:none;font-weight:600;transition:background .15s}
+.seg button+button{border-left:1px solid var(--ink)}
+.seg button:hover{background:var(--paper2)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.row[hidden]{display:none}
+.note{display:block;color:var(--mute);font-size:14px;line-height:1.5;margin-top:2px}
+.sw{position:relative;width:54px;height:30px;border-radius:99px;border:1.5px solid var(--ink);background:none;flex:none;transition:background .2s}
+.sw::before{content:"";position:absolute;inset:-8px -4px}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:var(--ink);transition:transform .2s var(--ease),background .2s}
+.sw[aria-checked=true]{background:var(--ac);border-color:var(--ac)}
+.sw[aria-checked=true]::after{transform:translateX(24px);background:var(--on-ac)}
+.cap{display:flex;justify-content:space-between;align-items:baseline;gap:6px 16px;flex-wrap:wrap;padding-bottom:12px;border-bottom:2px solid var(--ink)}
+.cap h3{margin:0;padding:0;border:0;font:500 15px/1.3 var(--mono);letter-spacing:0;text-transform:none;color:var(--ink);overflow-wrap:anywhere}
+.tag{font:400 12px/1.3 var(--mono);color:var(--mute)}
+.read{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr));gap:0;margin:0}
+.read>div{padding:14px 12px 14px 0;border-bottom:1px solid var(--line)}
+.read b{display:block;font:500 11px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+.read .num{font:500 clamp(17px,1.6vw,21px)/1.15 var(--mono);letter-spacing:-.01em;white-space:nowrap}
+.fig{position:relative;height:150px;margin-top:20px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;font-family:var(--mono)}
+.legend{display:flex;gap:8px 20px;flex-wrap:wrap;font:400 12px/1.5 var(--mono);color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:10px;margin-right:8px}
+.legend [hidden]{display:none}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.adv .hint{display:none}}
+
+/* ---------- FAQ ---------- */
+.faq{border-top:1px solid var(--ink);background:var(--paper2)}
+.faq .head{display:grid;gap:12px;margin-bottom:clamp(24px,4vw,48px)}
+.qa{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19em),1fr));gap:0 clamp(24px,4vw,56px);counter-reset:q}
+.qa>div{border-top:1px solid var(--ink);padding:20px 0 28px}
+.qa h3{font-size:clamp(20px,1.8vw,24px);font-weight:700;font-stretch:85%;margin:0 0 10px;display:flex;gap:12px;align-items:baseline}
+.qa h3::before{counter-increment:q;content:counter(q,decimal-leading-zero);font:500 12px/1 var(--mono);color:var(--ac);flex:none}
+.qa p{margin:0;color:var(--ink);opacity:.86;max-width:52ch}
+
+/* ---------- footer ---------- */
+.foot{border-top:2px solid var(--ink);padding-block:28px 40px}
+.foot .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px 24px}
+.foot p{margin:0;font:400 13px/1.5 var(--mono);color:var(--mute)}
+.foot .brand{font-size:18px}
+.foot .brand svg{width:24px;height:24px}
+
+/* ---------- modal ---------- */
+.modal{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,#000 55%,transparent);z-index:9;animation:fade .2s ease both}
+.modal[hidden]{display:none}
+@keyframes fade{from{opacity:0}}
+.card{width:min(580px,100%);max-height:90vh;overflow:auto;background:var(--bg);border-top:6px solid var(--ac);padding:clamp(20px,4vw,36px);box-shadow:0 30px 80px -20px rgba(0,0,0,.5);animation:rise .3s var(--ease) both}
+.card h2{font-size:clamp(34px,5vw,48px);font-weight:800;font-stretch:75%;letter-spacing:-.03em;margin:0 0 8px}
+.card #mBody{color:var(--mute);margin:0}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:0 16px;margin:20px 0}
+.plans:empty{margin:12px 0}
+.plan{border-top:2px solid var(--ink);padding:12px 0}
+.plan b{font:500 11px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.plan .num{font-size:26px;font-stretch:80%;margin-top:6px}
+.plan p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.key{display:flex;gap:8px;flex-wrap:wrap}
+.key input{flex:1 1 14em;min-height:48px;font:16px var(--mono);padding:0 14px;border:1px solid var(--ink);border-radius:2px;background:var(--bg);color:var(--ink)}
+.key input::placeholder{color:var(--mute)}
+.key .go{min-height:48px}
+.msg{font:400 13px/1.5 var(--mono);color:var(--mute);min-height:1.5em;margin:10px 0 0}
+.card .row{border:0;padding:4px 0 0;margin:0}
+</style>
+</head>
+<body>
+
+<header class="mast">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Unsqueeze, ke atas halaman">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="2" fill="var(--ac)"/><path d="M11.5 9.5 5.5 16l6 6.5M20.5 9.5l6 6.5-6 6.5" fill="none" stroke="var(--on-ac)" stroke-width="2.6" stroke-linecap="square"/><rect x="14.5" y="7" width="3" height="18" fill="var(--on-ac)"/></svg>
+      <span>Unsqueeze</span>
+    </a>
+    <nav class="nav" aria-label="Navigasi halaman">
+      <a href="#unggah"><span>01</span>Unggah</a>
+      <a href="#pengaturan"><span>02</span>Pengaturan</a>
+      <a href="#faq"><span>03</span>FAQ</a>
+    </nav>
+    <div class="acts">
+      <button class="chip" id="planChip">Beta · semua fitur gratis</button>
+      <button class="inst" id="install" hidden>Pasang sebagai app</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero" id="unggah" aria-labelledby="h1">
+    <div class="wrap">
+      <p class="kick rise"><span class="n">01</span> Unggah</p>
+      <h1 id="h1" class="rise d1">Video tetap tajam di TikTok<em>.</em></h1>
+      <div class="hgrid">
+        <div class="intro rise d2">
+          <p>Jatuhkan video, ambil hasilnya, upload. Tanpa encode ulang: resolusi, fps dan gambar aslinya tidak disentuh.</p>
+          <p class="trust"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="7" width="11" height="8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 7V4.8a3 3 0 0 1 6 0V7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Semua diproses di perangkatmu. Tidak ada video yang dikirim ke server.</span></p>
+        </div>
+        <label class="drop rise d3" id="drop" for="pick">
+          <span class="cm a"></span><span class="cm b"></span><span class="cm c"></span><span class="cm d"></span>
+          <span class="spec">MP4 · MOV · M4V</span>
+          <svg class="ico" viewBox="0 0 56 56" aria-hidden="true"><path d="M28 6v30M16 24l12 12 12-12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/><path d="M8 40v10h40V40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg>
+          <span class="big">Jatuhkan video di sini</span>
+          <span class="sub">MP4 atau MOV hasil export editor. Bisa beberapa sekaligus. File hasil langsung disiapkan dan disimpan.</span>
+          <span class="btn">Pilih video</span>
+          <input type="file" id="pick" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" multiple>
+        </label>
+        <ol class="steps rise d3" aria-label="Cara kerja">
+          <li><span>Jatuhkan video hasil export, resolusi dan fps apa pun.</span></li>
+          <li><span>Simpan file <b>_unsqueezed.mp4</b> yang muncul.</span></li>
+          <li><span>Upload lewat TikTok Studio di browser komputer, nyalakan Upload HD.</span></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="results" hidden aria-labelledby="resH">
+    <div class="wrap">
+      <div class="rh"><h2 id="resH">Hasil</h2><button class="link" id="clear">Bersihkan daftar</button></div>
+      <ul class="res" id="list"></ul>
+    </div>
+  </section>
+
+  <section class="sec" id="pengaturan" aria-label="Pengaturan lanjutan">
+    <div class="wrap">
+      <p class="kick"><span class="n">02</span> Untuk pengguna mahir</p>
+      <details class="adv" id="adv">
+        <summary><span class="t">Pengaturan lanjutan</span> <span class="hint" id="advHint">Mode: Otomatis</span></summary>
+        <div class="grid2">
+          <div class="panel">
+            <h3>Mode</h3>
+            <div class="opts" id="modes"></div>
+            <div id="ghostOpts">
+              <h3>Kekuatan cadangan <span class="pro" data-feat="strength_strong">Pro</span></h3>
+              <div class="seg" id="strength" role="group" aria-label="Kekuatan">
+                <button data-m="5" aria-pressed="false">Ringan</button>
+                <button data-m="10" aria-pressed="true">Normal</button>
+                <button data-m="20" aria-pressed="false">Kuat</button>
+              </div>
+              <div class="row"><span>Tetap bisa diputar di pemutar PC/HP<small class="note">Disarankan. Matikan hanya untuk menguji struktur lama.</small></span><button class="sw" id="compat" role="switch" aria-checked="true" aria-label="Kompatibel pemutar"></button></div>
+            </div>
+            <div class="row" id="metaRow"><span>Pertahankan metadata asli<small class="note">Disarankan. Info encoder &amp; tag pembuat tetap ada; hanya ekor audio yang diubah. Matikan untuk membersihkan metadata (file diberi akhiran _clean).</small></span><button class="sw" id="keepMeta" role="switch" aria-checked="true" aria-label="Pertahankan metadata"></button></div>
+            <div class="row"><span>Simpan otomatis setelah selesai</span><button class="sw" id="auto" role="switch" aria-checked="true" aria-label="Simpan otomatis"></button></div>
+            <div class="row"><span>Reset ke pengaturan awal</span><button class="link" id="reset">Reset</button></div>
+          </div>
+          <div class="panel">
+            <div class="cap"><h3 id="fname">contoh_video.mp4</h3><span class="tag" id="fnote">Contoh, sebelum ada video</span></div>
+            <div class="read" id="read"></div>
+            <div class="fig"><svg id="strip" role="img" aria-label="Diagram frame asli dan sampel tambahan"></svg></div>
+            <div class="legend"><span><i style="background:var(--co2)"></i>Frame asli (tidak diubah)</span><span id="lg2"><i style="background:var(--mute);height:2px;vertical-align:middle"></i>Sampel tambahan yang dibaca TikTok</span></div>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="sec faq" id="faq" aria-labelledby="faqH">
+    <div class="wrap">
+      <div class="head">
+        <p class="kick" style="margin:0"><span class="n">03</span> Bantuan</p>
+        <h2 id="faqH">Pertanyaan umum</h2>
+      </div>
+      <div class="qa">
+        <div>
+          <h3>Apa yang dilakukan alat ini?</h3>
+          <p>Beberapa byte di file disesuaikan supaya TikTok tidak mengompresnya seberat biasanya: hanya 4 frame audio paling akhir (kurang dari 0,1 detik) yang diganti. Resolusi, durasi, fps, gambar dan metadata asli (info encoder, tag pembuat) tidak berubah.</p>
+        </div>
+        <div>
+          <h3>Apakah videoku di-upload ke sini?</h3>
+          <p>Tidak. Semua diproses di browser perangkatmu, jadi file sebesar apa pun aman dan cepat.</p>
+        </div>
+        <div>
+          <h3>Masih buram setelah diposting?</h3>
+          <p>Pastikan upload lewat TikTok Studio di komputer dengan Upload HD menyala, dan posting sebagai Publik. Kalau masih buram, export ulang dengan bitrate lebih tinggi.</p>
+        </div>
+        <div>
+          <h3>Gerakan patah-patah?</h3>
+          <p>Export ulang dengan frame rate konstan (misalnya 30 atau 60 fps). Untuk video 120 fps, coba mode 120 FPS.</p>
+        </div>
+        <div>
+          <h3>Warna pudar?</h3>
+          <p>Itu tanda videonya HDR. Export ulang dalam SDR (Rec.709) dari editormu.</p>
+        </div>
+        <div>
+          <h3>Apakah selalu berhasil?</h3>
+          <p>Tidak dijamin. Ini memanfaatkan cara server TikTok membaca file, bukan fitur resmi, jadi bisa berubah sewaktu-waktu. Simpan selalu file aslinya.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Unsqueeze, ke atas halaman">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="2" fill="var(--ac)"/><path d="M11.5 9.5 5.5 16l6 6.5M20.5 9.5l6 6.5-6 6.5" fill="none" stroke="var(--on-ac)" stroke-width="2.6" stroke-linecap="square"/><rect x="14.5" y="7" width="3" height="18" fill="var(--on-ac)"/></svg>
+      <span>Unsqueeze</span>
+    </a>
+    <p>Alat independen, tidak berafiliasi dengan TikTok.</p>
+  </div>
+</footer>
+
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="card">
+    <h2 id="mTitle">Pro</h2>
+    <p id="mBody">Selama masa beta, semua fitur Pro gratis. Paket berbayar akan hadir saat peluncuran.</p>
+    <div class="plans" id="plans"></div>
+    <div class="key"><input id="licKey" placeholder="Kode lisensi" autocomplete="off" aria-label="Kode lisensi"><button class="go" id="licGo">Aktifkan</button></div>
+    <p class="msg" id="licMsg"></p>
+    <div class="row" style="justify-content:flex-end"><button class="link" id="mClose">Tutup</button></div>
+  </div>
+</div>
+
+<script>
+/*PATCHER*/
+</script>
+<script>
+/*BILLING*/
+</script>
+<script>
+/*APP*/
+</script>
+</body>
+</html>
