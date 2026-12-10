@@ -144,99 +144,128 @@
   }).observe(modal, { attributes: true, attributeFilter: ["hidden"] });
 
   /* ---------- liquid-glass strength slider ---------- */
+  // At rest: a soft pill behind the selected label. Touched: a glass lens on top that shows a
+  // magnified, vector-sharp copy of the scene under it (track, labels, panel), locked to the same
+  // coordinates and scaled around the lens centre, so text never doubles and stays crisp on any
+  // screen density. An SVG displacement filter then eases the magnification back to 1x at the rim,
+  // so the view inside joins the labels outside seamlessly, with the compressed edge of real glass.
   const seg = $("#strength");
-  if (seg) liquidSeg(seg);
-
   // haptic tick: only for real finger touches after a user gesture (Android; iOS ignores vibrate)
   const buzz = (e, ms) => {
-    if (e.pointerType !== "touch" || !navigator.vibrate) return;
+    if (!e || e.pointerType !== "touch" || !navigator.vibrate) return;
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     try { navigator.vibrate(ms); } catch (_) {}
   };
+  const MAG = 1.22, EDGE = 3; // centre magnification; how quickly it eases out towards the rim
+  let lensKey = "", lensSvg = null;
+  if (seg) liquidSeg(seg);
+
   function liquidSeg(seg) {
     const btns = $$("button", seg);
     if (btns.length < 2) return;
     seg.classList.add("lq");
-    const thumb = document.createElement("span"), lens = document.createElement("span");
-    thumb.className = "lq-thumb"; lens.className = "lq-lens"; thumb.setAttribute("aria-hidden", "true");
-    thumb.appendChild(lens); seg.insertBefore(thumb, seg.firstChild);
-    // Chromium can refract the backdrop through an SVG displacement map
-    const chromium = !!(navigator.userAgentData && navigator.userAgentData.brands.some((b) => /Chromium/.test(b.brand)));
-    const refract = chromium && !reduce;
-    if (refract) seg.classList.add("refract");
+    seg.style.setProperty("--mag", MAG);
+    const mk = (cls, parent) => { const el = document.createElement("span"); el.className = cls; if (parent) parent.appendChild(el); return el; };
+    const thumb = mk("lq-thumb"); thumb.setAttribute("aria-hidden", "true");
+    mk("lq-pill", thumb);
+    const lens = mk("lq-lens", thumb), glass = mk("lq-glass", lens), scene = mk("lq-scene", glass), track = mk("lq-track", scene);
+    const copies = btns.map((b) => { const c = mk("lq-label", scene); c.textContent = b.textContent; return c; });
+    mk("lq-shine", lens);
+    seg.insertBefore(thumb, seg.firstChild);
+    // Safari is unreliable with feImage filters on HTML: it keeps the plain (still sharp) magnifier
+    const ua = navigator.userAgent, canFilter = !reduce && (/Chrome|Chromium|Edg|Firefox/.test(ua) || !!navigator.userAgentData);
+    if (canFilter) seg.classList.add("refract");
 
-    const geom = () => btns.map((b) => ({ x: b.offsetLeft, w: b.offsetWidth }));
+    let g = [], cur = 0, x = 0, dragging = false, moved = false, startX = 0, startThumb = 0, pid = null, n0 = 0, suppress = false;
+    const geom = () => btns.map((b) => ({ x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }));
     const activeIdx = () => Math.max(0, btns.findIndex((b) => b.getAttribute("aria-pressed") === "true"));
-    let g = geom(), cur = activeIdx(), x = g[cur].x, dragging = false, startX = 0, startThumb = 0, moved = false, lastX = 0, lastT = 0, vel = 0, suppress = false, pid = null;
-
-    const place = (px, w, instant) => {
-      seg.classList.toggle("instant", !!instant);
-      thumb.style.setProperty("--tx", px + "px");
-      thumb.style.setProperty("--tw", w + "px");
-    };
+    const setTx = (px, instant) => { seg.classList.toggle("instant", !!instant); seg.style.setProperty("--tx", px + "px"); };
     const nearest = (px) => { let best = 0, d = Infinity; g.forEach((b, n) => { const dd = Math.abs(b.x - px); if (dd < d) { d = dd; best = n; } }); return best; };
-    const hot = (n) => btns.forEach((b, k) => b.classList.toggle("hot", k === n));
-    const sync = (instant) => { g = geom(); cur = activeIdx(); x = g[cur].x; place(x, g[cur].w, instant); hot(-1); };
+    const indexAt = (clientX) => {
+      const r = seg.getBoundingClientRect(), px = clientX - r.left - seg.clientLeft;
+      const n = g.findIndex((b) => px >= b.x && px < b.x + b.w);
+      return n < 0 ? nearest(px - g[0].w / 2) : n;
+    };
+    const hot = (n) => { btns.forEach((b, k) => b.classList.toggle("hot", k === n)); copies.forEach((c, k) => c.classList.toggle("hot", k === n)); };
+
+    // copy the look of the real scene into the lens (colours, font, positions)
+    function layout() {
+      g = geom();
+      const cs = getComputedStyle(seg), bcs = getComputedStyle(btns[0]);
+      let el = seg.parentElement, bg = "";
+      while (el && el !== document.documentElement) {
+        const c = getComputedStyle(el).backgroundColor;
+        if (c && c !== "rgba(0, 0, 0, 0)" && c !== "transparent") { bg = c; break; }
+        el = el.parentElement;
+      }
+      if (!bg) bg = getComputedStyle(document.body).backgroundColor;
+      seg.style.setProperty("--bl", seg.clientLeft + "px");
+      seg.style.setProperty("--bt", seg.clientTop + "px");
+      seg.style.setProperty("--tw", g[0].w + "px");
+      seg.style.setProperty("--th", g[0].h + "px");
+      seg.style.setProperty("--ty", g[0].y + "px");
+      const lw = g[0].w + 20, lh = g[0].h + 14; // lens = thumb grown by inset -7px -10px
+      const px = Math.ceil((MAG - 1) * lw / 2) + 3, py = Math.ceil((MAG - 1) * lh / 2) + 3;
+      seg.style.setProperty("--px", px + "px"); seg.style.setProperty("--py", py + "px");
+      if (canFilter) lensFilter(lw, lh, px, py);
+      Object.assign(scene.style, { width: seg.offsetWidth + "px", height: seg.offsetHeight + "px", background: bg, boxShadow: "0 0 0 400px " + bg });
+      Object.assign(track.style, {
+        width: seg.offsetWidth + "px", height: seg.offsetHeight + "px",
+        backgroundColor: cs.backgroundColor, backgroundImage: cs.backgroundImage,
+        border: cs.borderTopWidth + " solid " + cs.borderTopColor, borderRadius: cs.borderTopLeftRadius, boxShadow: cs.boxShadow,
+      });
+      copies.forEach((c, k) => Object.assign(c.style, {
+        left: seg.clientLeft + g[k].x + "px", top: seg.clientTop + g[k].y + "px", width: g[k].w + "px", height: g[k].h + "px",
+        font: bcs.font, letterSpacing: bcs.letterSpacing,
+      }));
+    }
+    const sync = (instant) => { layout(); cur = activeIdx(); x = g[cur].x; setTx(x, instant); hot(-1); };
     sync(true);
-    requestAnimationFrame(() => seg.classList.remove("instant"));
-    new ResizeObserver(() => sync(true)).observe(seg);
-    // the app updates aria-pressed (also when Pro gating refuses) -> follow it
+    requestAnimationFrame(() => requestAnimationFrame(() => seg.classList.remove("instant")));
+    new ResizeObserver(() => { if (!dragging) sync(true); }).observe(seg);
+    // follow the app (also when Pro gating refuses a choice)
     new MutationObserver(() => { if (!dragging) sync(false); }).observe(seg, { attributes: true, subtree: true, attributeFilter: ["aria-pressed"] });
 
     seg.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
-      g = geom(); dragging = true; moved = false; pid = e.pointerId;
-      startX = e.clientX; lastX = e.clientX; lastT = performance.now(); vel = 0;
-      // grabbing anywhere: thumb jumps under the finger like iOS, but only once the finger moves
-      startThumb = x;
-      try { seg.setPointerCapture(pid); } catch (_) {}
+      layout();
+      dragging = true; moved = false; pid = e.pointerId; startX = e.clientX;
+      n0 = indexAt(e.clientX);
+      // press on any option: the lens lifts right there (glides over if it is another option)
+      x = g[n0].x; startThumb = x; setTx(x, false); hot(n0);
       seg.classList.add("drag");
-      if (refract) lensFilter(thumb.offsetWidth + LENS_X * 2, thumb.offsetHeight + LENS_Y * 2);
+      try { seg.setPointerCapture(pid); } catch (_) {}
       buzz(e, 6);
     });
     seg.addEventListener("pointermove", (e) => {
       if (!dragging || e.pointerId !== pid) return;
       const dx = e.clientX - startX;
-      if (!moved && Math.abs(dx) < 4) return;
-      if (!moved) {
-        moved = true;
-        // if the press started on another segment, centre the thumb under the finger first
-        const r = seg.getBoundingClientRect();
-        startThumb = Math.min(Math.max(e.clientX - r.left - g[cur].w / 2, g[0].x), g[g.length - 1].x) - dx;
-      }
+      if (!moved && Math.abs(dx) < 5) return;
+      moved = true;
       const min = g[0].x, max = g[g.length - 1].x;
       let px = startThumb + dx;
-      // rubber band past the ends
-      if (px < min) px = min - Math.pow(min - px, 0.7);
+      if (px < min) px = min - Math.pow(min - px, 0.7); // rubber band
       if (px > max) px = max + Math.pow(px - max, 0.7);
-      const now = performance.now();
-      vel = (e.clientX - lastX) / Math.max(1, now - lastT); lastX = e.clientX; lastT = now;
-      x = px;
+      x = px; setTx(px, true);
       const n = nearest(px);
-      place(px, g[n].w, true);
       if (n !== seg._hot) { seg._hot = n; hot(n); buzz(e, 4); }
     });
     const end = (e) => {
-      if (!dragging || (e && e.pointerId !== pid)) return;
+      if (!dragging || (e && e.pointerId !== undefined && e.pointerId !== pid)) return;
       dragging = false; seg._hot = -1;
-      seg.classList.remove("drag", "instant");
       try { seg.releasePointerCapture(pid); } catch (_) {}
-      if (moved) {
-        const n = nearest(x);
-        suppress = true; // swallow the native click that follows this drag
-        setTimeout(() => { suppress = false; }, 400);
-        if (n !== cur) btns[n].click(); // app.js handles it (Pro gating, settings, redraw)
-        sync(false);
-      } else {
-        // a tap: the native click on the button does the work; thumb follows via MutationObserver
-        setTimeout(() => sync(false), 0);
-      }
+      const n = moved ? nearest(x) : n0;
+      // we decide the choice ourselves; swallow the browser's own click that follows
+      suppress = true; setTimeout(() => { suppress = false; }, 450);
+      seg.classList.remove("drag");
+      if (n !== activeIdx()) btns[n].click(); // app.js: Pro gating, settings, redraw
+      sync(false);
     };
     seg.addEventListener("pointerup", end);
     seg.addEventListener("pointercancel", end);
     seg.addEventListener("lostpointercapture", end);
-    seg.addEventListener("click", (e) => { if (suppress && e.isTrusted) { e.stopPropagation(); e.preventDefault(); suppress = false; } }, true);
-    // keyboard: arrows move between segments
+    seg.addEventListener("click", (e) => { if (suppress && e.isTrusted) { e.stopPropagation(); e.preventDefault(); } }, true);
+    seg.addEventListener("contextmenu", (e) => e.preventDefault()); // long-press menu on touch
     seg.addEventListener("keydown", (e) => {
       const k = btns.indexOf(document.activeElement);
       if (k < 0 || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
@@ -246,47 +275,38 @@
     });
   }
 
-  // Real magnifier: an SVG displacement map applied to the lens backdrop (Chromium only).
-  // Centre: uniform magnification around the lens centre (content stays anchored, only enlarged).
-  // Rim: extra inward sampling, so the edge bends the content like the curved side of a glass pill.
-  const LENS_X = 10, LENS_Y = 7, MAG = 1.2, RIM = 10, RIM_PULL = 8;
-  let lensKey = "", lensSvg = null;
-  function lensFilter(w, h) {
-    w = Math.round(w); h = Math.round(h);
-    const key = w + "x" + h;
+  // Lens profile: the glass layer is the lens plus a margin (px, py) of the magnified scene.
+  // For a lens point at offset v from the centre (half size H), sample the scaled scene at
+  // v + (MAG-1)*H*sign(v)*|v/H|^EDGE: no shift in the middle (pure MAG), and at the rim exactly the
+  // spot that lines up with the unmagnified label outside. Built per lens size, cached.
+  function lensFilter(lw, lh, px, py) {
+    const key = [lw, lh, px, py].join("x");
     if (key === lensKey) return;
     lensKey = key;
-    const cx = w / 2, cy = h / 2, r = h / 2;
-    const maxOff = Math.max(cx, cy) * (1 - 1 / MAG) + RIM_PULL;
-    const S = Math.ceil(maxOff * 2 + 2); // displacement scale (px) covering +-maxOff
+    const gw = lw + px * 2, gh = lh + py * 2, cx = gw / 2, cy = gh / 2, hx = lw / 2, hy = lh / 2;
+    const S = Math.ceil(Math.max(hx, hy) * (MAG - 1) * 2) + 4;
     const c = document.createElement("canvas");
-    c.width = w; c.height = h;
-    const ctx = c.getContext("2d"), img = ctx.createImageData(w, h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const px = x + 0.5, py = y + 0.5;
-      // magnification: sample closer to the centre
-      let dx = -(px - cx) * (1 - 1 / MAG), dy = -(py - cy) * (1 - 1 / MAG);
-      // distance to the pill outline and its outward normal
-      const qx = Math.min(Math.max(px, r), w - r), vx = px - qx, vy = py - cy, dist = Math.hypot(vx, vy);
-      const inside = r - dist; // 0 at the rim, r on the centre line
-      if (inside > 0 && inside < RIM && dist > 0) {
-        const k = Math.pow(1 - inside / RIM, 2);
-        dx -= (vx / dist) * RIM_PULL * k; dy -= (vy / dist) * RIM_PULL * k;
+    c.width = gw; c.height = gh;
+    const ctx = c.getContext("2d"), img = ctx.createImageData(gw, gh);
+    const prof = (v, h) => { const u = Math.max(-1, Math.min(1, v / h)); return (MAG - 1) * h * Math.sign(u) * Math.pow(Math.abs(u), EDGE); };
+    for (let y = 0; y < gh; y++) {
+      const dy = prof(y + 0.5 - cy, hy);
+      for (let x = 0; x < gw; x++) {
+        const dx = prof(x + 0.5 - cx, hx), i = (y * gw + x) * 4;
+        img.data[i] = Math.round(128 + (dx / S) * 255);
+        img.data[i + 1] = Math.round(128 + (dy / S) * 255);
+        img.data[i + 2] = 128; img.data[i + 3] = 255;
       }
-      const i = (y * w + x) * 4;
-      img.data[i] = Math.round(Math.min(255, Math.max(0, 128 + (dx / S) * 255)));
-      img.data[i + 1] = Math.round(Math.min(255, Math.max(0, 128 + (dy / S) * 255)));
-      img.data[i + 2] = 128; img.data[i + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
     if (!lensSvg) {
       lensSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      lensSvg.setAttribute("width", "0"); lensSvg.setAttribute("height", "0"); lensSvg.setAttribute("aria-hidden", "true");
+      lensSvg.setAttribute("aria-hidden", "true");
       lensSvg.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
       document.body.appendChild(lensSvg);
     }
-    lensSvg.innerHTML = '<filter id="lq-refract" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="' + w + '" height="' + h + '" color-interpolation-filters="sRGB">' +
-      '<feImage href="' + c.toDataURL() + '" x="0" y="0" width="' + w + '" height="' + h + '" preserveAspectRatio="none" result="map"/>' +
+    lensSvg.innerHTML = '<filter id="lq-mag" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="' + gw + '" height="' + gh + '" color-interpolation-filters="sRGB">' +
+      '<feImage href="' + c.toDataURL() + '" x="0" y="0" width="' + gw + '" height="' + gh + '" preserveAspectRatio="none" result="map"/>' +
       '<feDisplacementMap in="SourceGraphic" in2="map" scale="' + S + '" xChannelSelector="R" yChannelSelector="G"/></filter>';
   }
 })();
