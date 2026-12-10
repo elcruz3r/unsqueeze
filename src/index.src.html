@@ -304,25 +304,30 @@ button:active:not(.sw):not(.seg button),.links a:active,.brand:active{transform:
 .seg.lq{position:relative;isolation:isolate;gap:0;padding:5px;touch-action:pan-y;user-select:none;-webkit-user-select:none;background:color-mix(in srgb,var(--soft) 90%,transparent);box-shadow:inset 0 1px 3px rgba(74,40,14,.10),inset 0 0 0 1px rgba(255,255,255,.35)}
 .seg.lq button{position:relative;z-index:2;background:none;box-shadow:none;color:var(--mute);transition:color .3s,transform .45s cubic-bezier(.3,1.6,.5,1)}
 .seg.lq button[aria-pressed=true]{background:none;box-shadow:none;color:var(--ink)}
-.seg.lq button.hot{color:var(--ink);transform:scale(1.06)}
+.seg.lq button.hot{color:var(--ink)}
 .seg.lq.drag button[aria-pressed=true]:not(.hot){color:var(--mute)}
 .lq-thumb{position:absolute;z-index:1;top:5px;bottom:5px;left:0;width:var(--tw,33%);transform:translateX(var(--tx,0));transition:transform .62s cubic-bezier(.3,1.45,.42,1),width .4s;pointer-events:none}
 .seg.instant .lq-thumb{transition:none}
-.lq-lens{position:absolute;inset:0;border-radius:99px;transform:scale(var(--sx,1),var(--sy,1));transition:transform .5s cubic-bezier(.3,1.7,.45,1),background .3s,box-shadow .3s,backdrop-filter .3s;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 96%,transparent),color-mix(in srgb,var(--surface) 82%,transparent));
+/* resting pill: soft solid surface (like iOS when not touched) */
+.lq-lens{position:absolute;inset:0;border-radius:99px;transition:inset .42s cubic-bezier(.3,1.6,.45,1),background .25s,box-shadow .25s;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 96%,transparent),color-mix(in srgb,var(--surface) 84%,transparent));
   box-shadow:inset 0 1px 1px rgba(255,255,255,.95),inset 0 -1px 2px rgba(120,60,20,.07),0 1px 2px rgba(74,40,14,.10),0 8px 18px -8px rgba(74,40,14,.38)}
-.lq-lens::before{content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 90% at 30% 0%,rgba(255,255,255,.85),rgba(255,255,255,0) 55%),radial-gradient(80% 60% at 80% 110%,rgba(255,255,255,.35),transparent 60%);opacity:.7;mix-blend-mode:soft-light}
-.lq-lens::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55);}
+.lq-lens::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;
+  background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 38%),radial-gradient(60% 50% at 50% 115%,rgba(255,255,255,.22),transparent 70%)}
+/* touched: clear glass magnifier on top of the labels (no blur, no tint) */
 .seg.drag .lq-thumb{z-index:3;transition:width .3s}
-.seg.drag .lq-lens{--sx:1.16;--sy:1.24;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(1.2px) saturate(1.9) brightness(1.08);backdrop-filter:blur(1.2px) saturate(1.9) brightness(1.08);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.75),inset 0 2px 8px rgba(255,255,255,.75),inset 0 -4px 10px rgba(120,60,20,.14),0 14px 30px -10px rgba(74,40,14,.45),0 2px 6px rgba(74,40,14,.12)}
-.seg.drag.refract .lq-lens{backdrop-filter:url(#lq-refract) blur(.6px) saturate(1.9) brightness(1.08)}
+.seg.drag .lq-lens{inset:-7px -10px;background:rgba(255,255,255,.02);
+  -webkit-backdrop-filter:saturate(1.35) brightness(1.04);backdrop-filter:saturate(1.35) brightness(1.04);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.75),inset 0 1.5px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.35),inset 0 0 10px rgba(255,255,255,.18),0 10px 26px -10px rgba(74,40,14,.35),0 1px 3px rgba(74,40,14,.12)}
+.seg.drag.refract .lq-lens{-webkit-backdrop-filter:url(#lq-refract) saturate(1.35) brightness(1.04);backdrop-filter:url(#lq-refract) saturate(1.35) brightness(1.04)}
 .seg.drag .lq-lens::before{opacity:1}
 @media (prefers-color-scheme:dark){
   .seg.lq{box-shadow:inset 0 1px 3px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.04)}
   .lq-lens{background:linear-gradient(180deg,#3a3029,#2c241e);box-shadow:inset 0 1px 1px rgba(255,255,255,.22),inset 0 -1px 2px rgba(0,0,0,.3),0 8px 18px -8px rgba(0,0,0,.7)}
-  .lq-lens::after{box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
-  .seg.drag .lq-lens{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),inset 0 2px 8px rgba(255,255,255,.18),inset 0 -4px 10px rgba(0,0,0,.35),0 14px 30px -10px rgba(0,0,0,.8)}
+  .seg.drag .lq-lens{background:rgba(255,255,255,.015);-webkit-backdrop-filter:saturate(1.3) brightness(1.12);backdrop-filter:saturate(1.3) brightness(1.12);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.38),inset 0 1.5px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.14),inset 0 0 12px rgba(255,255,255,.06),0 12px 28px -10px rgba(0,0,0,.75)}
+  .seg.drag.refract .lq-lens{-webkit-backdrop-filter:url(#lq-refract) saturate(1.3) brightness(1.12);backdrop-filter:url(#lq-refract) saturate(1.3) brightness(1.12)}
+  .seg.drag .lq-lens::before{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 38%),radial-gradient(60% 50% at 50% 115%,rgba(255,255,255,.08),transparent 70%)}
 }
 @media (prefers-reduced-motion:reduce){.progress,.burst{display:none}.lq-thumb,.lq-lens{transition:none!important}}
 </style>

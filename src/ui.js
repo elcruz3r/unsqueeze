@@ -147,6 +147,12 @@
   const seg = $("#strength");
   if (seg) liquidSeg(seg);
 
+  // haptic tick: only for real finger touches after a user gesture (Android; iOS ignores vibrate)
+  const buzz = (e, ms) => {
+    if (e.pointerType !== "touch" || !navigator.vibrate) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    try { navigator.vibrate(ms); } catch (_) {}
+  };
   function liquidSeg(seg) {
     const btns = $$("button", seg);
     if (btns.length < 2) return;
@@ -156,7 +162,8 @@
     thumb.appendChild(lens); seg.insertBefore(thumb, seg.firstChild);
     // Chromium can refract the backdrop through an SVG displacement map
     const chromium = !!(navigator.userAgentData && navigator.userAgentData.brands.some((b) => /Chromium/.test(b.brand)));
-    if (chromium && !reduce) buildRefraction(seg);
+    const refract = chromium && !reduce;
+    if (refract) seg.classList.add("refract");
 
     const geom = () => btns.map((b) => ({ x: b.offsetLeft, w: b.offsetWidth }));
     const activeIdx = () => Math.max(0, btns.findIndex((b) => b.getAttribute("aria-pressed") === "true"));
@@ -182,9 +189,10 @@
       startX = e.clientX; lastX = e.clientX; lastT = performance.now(); vel = 0;
       // grabbing anywhere: thumb jumps under the finger like iOS, but only once the finger moves
       startThumb = x;
-      seg.setPointerCapture(pid);
+      try { seg.setPointerCapture(pid); } catch (_) {}
       seg.classList.add("drag");
-      if (navigator.vibrate) try { navigator.vibrate(6); } catch (_) {}
+      if (refract) lensFilter(thumb.offsetWidth + LENS_X * 2, thumb.offsetHeight + LENS_Y * 2);
+      buzz(e, 6);
     });
     seg.addEventListener("pointermove", (e) => {
       if (!dragging || e.pointerId !== pid) return;
@@ -206,16 +214,11 @@
       x = px;
       const n = nearest(px);
       place(px, g[n].w, true);
-      // liquid stretch along the motion
-      const s = Math.min(0.28, Math.abs(vel) * 0.18);
-      lens.style.setProperty("--sx", (1.16 + s).toFixed(3));
-      lens.style.setProperty("--sy", (1.24 - s * 0.6).toFixed(3));
-      if (n !== seg._hot) { seg._hot = n; hot(n); if (navigator.vibrate) try { navigator.vibrate(4); } catch (_) {} }
+      if (n !== seg._hot) { seg._hot = n; hot(n); buzz(e, 4); }
     });
     const end = (e) => {
       if (!dragging || (e && e.pointerId !== pid)) return;
       dragging = false; seg._hot = -1;
-      lens.style.removeProperty("--sx"); lens.style.removeProperty("--sy");
       seg.classList.remove("drag", "instant");
       try { seg.releasePointerCapture(pid); } catch (_) {}
       if (moved) {
@@ -243,27 +246,47 @@
     });
   }
 
-  // SVG displacement map that bends the backdrop near the lens edges (Chromium only)
-  function buildRefraction(seg) {
-    const W = 160, H = 56, c = document.createElement("canvas");
-    c.width = W; c.height = H;
-    const ctx = c.getContext("2d"), img = ctx.createImageData(W, H), R = H / 2;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      // signed distance to the edge of a pill shape, normalised 0 (edge) .. 1 (inside)
-      const cx = Math.min(Math.max(x, R), W - R), dx = x - cx, dy = y - R, d = Math.hypot(dx, dy);
-      const edge = Math.max(0, Math.min(1, (R - d) / (R * 0.55)));
-      const k = Math.pow(1 - edge, 2.2); // strong bend only near the rim
-      const nx = d ? dx / d : 0, ny = d ? dy / d : 0;
-      const i = (y * W + x) * 4;
-      img.data[i] = 128 - nx * k * 127; img.data[i + 1] = 128 - ny * k * 127; img.data[i + 2] = 128; img.data[i + 3] = 255;
+  // Real magnifier: an SVG displacement map applied to the lens backdrop (Chromium only).
+  // Centre: uniform magnification around the lens centre (content stays anchored, only enlarged).
+  // Rim: extra inward sampling, so the edge bends the content like the curved side of a glass pill.
+  const LENS_X = 10, LENS_Y = 7, MAG = 1.2, RIM = 10, RIM_PULL = 8;
+  let lensKey = "", lensSvg = null;
+  function lensFilter(w, h) {
+    w = Math.round(w); h = Math.round(h);
+    const key = w + "x" + h;
+    if (key === lensKey) return;
+    lensKey = key;
+    const cx = w / 2, cy = h / 2, r = h / 2;
+    const maxOff = Math.max(cx, cy) * (1 - 1 / MAG) + RIM_PULL;
+    const S = Math.ceil(maxOff * 2 + 2); // displacement scale (px) covering +-maxOff
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const ctx = c.getContext("2d"), img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const px = x + 0.5, py = y + 0.5;
+      // magnification: sample closer to the centre
+      let dx = -(px - cx) * (1 - 1 / MAG), dy = -(py - cy) * (1 - 1 / MAG);
+      // distance to the pill outline and its outward normal
+      const qx = Math.min(Math.max(px, r), w - r), vx = px - qx, vy = py - cy, dist = Math.hypot(vx, vy);
+      const inside = r - dist; // 0 at the rim, r on the centre line
+      if (inside > 0 && inside < RIM && dist > 0) {
+        const k = Math.pow(1 - inside / RIM, 2);
+        dx -= (vx / dist) * RIM_PULL * k; dy -= (vy / dist) * RIM_PULL * k;
+      }
+      const i = (y * w + x) * 4;
+      img.data[i] = Math.round(Math.min(255, Math.max(0, 128 + (dx / S) * 255)));
+      img.data[i + 1] = Math.round(Math.min(255, Math.max(0, 128 + (dy / S) * 255)));
+      img.data[i + 2] = 128; img.data[i + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
-    const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("width", "0"); svg.setAttribute("height", "0"); svg.style.position = "absolute";
-    svg.innerHTML = '<filter id="lq-refract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
-      '<feImage href="' + c.toDataURL() + '" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>' +
-      '<feDisplacementMap in="SourceGraphic" in2="map" scale="12" xChannelSelector="R" yChannelSelector="G"/></filter>';
-    document.body.appendChild(svg);
-    seg.classList.add("refract");
+    if (!lensSvg) {
+      lensSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      lensSvg.setAttribute("width", "0"); lensSvg.setAttribute("height", "0"); lensSvg.setAttribute("aria-hidden", "true");
+      lensSvg.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+      document.body.appendChild(lensSvg);
+    }
+    lensSvg.innerHTML = '<filter id="lq-refract" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="' + w + '" height="' + h + '" color-interpolation-filters="sRGB">' +
+      '<feImage href="' + c.toDataURL() + '" x="0" y="0" width="' + w + '" height="' + h + '" preserveAspectRatio="none" result="map"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="map" scale="' + S + '" xChannelSelector="R" yChannelSelector="G"/></filter>';
   }
 })();
