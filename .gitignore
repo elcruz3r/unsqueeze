@@ -1,0 +1,16 @@
+# Hanya kode sumber + hasil build web yang masuk repo publik.
+*.mp4
+*.mov
+*.zip
+input/
+hasil/
+backend/
+replica/
+context.md
+BACA DULU.txt
+TikTok4K60.bat
+TTPatch.ps1
+TikTok 4K60 Patch.html
+.vercel/
+__pycache__/
+.claude/
